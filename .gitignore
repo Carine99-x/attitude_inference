@@ -1,0 +1,25 @@
+# ROS2 build artifacts
+build/
+install/
+log/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.mypy_cache/
+
+# Data and model artifacts
+data/
+models/*.pth
+models/*.pkl
+models/confusion_matrix.png
+
+# VSCode
+.vscode/
+
+# ROS2 boilerplate tests
+test/
+
+# Misc
+*.DS_Store
