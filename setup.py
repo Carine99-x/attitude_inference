@@ -11,7 +11,9 @@ setup(
             ['resource/' + package_name]),
         ('share/' + package_name, ['package.xml']),
         ('share/' + package_name + '/models', [
-            'models/phase1_baseline.pth',
+            'models/phase1_shallow.pth',
+            'models/phase1_medium.pth',
+            'models/phase1_deep.pth',
             'models/scaler.pkl',
         ]),
     ],

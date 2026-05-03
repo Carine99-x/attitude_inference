@@ -10,16 +10,16 @@ TAU_HIGH = 2/3 - 1/3 * WC
 
 # length (log-normal distribution)
 LENGTH_PARAMS = {
-    "friendly":    {"mu": 3.8, "sigma": 0.6},
+    "friendly":    {"mu": 3.9, "sigma": 0.6},
     "indifferent": {"mu": 3.2, "sigma": 0.7},
-    "hostile":     {"mu": 2.3, "sigma": 0.6},
+    "hostile":     {"mu": 2.5, "sigma": 0.6},
 }
 
 # latency (log-normal distribution)
 LATENCY_PARAMS = {
-    "friendly":    {"mu": 0.8, "sigma": 0.4},
+    "friendly":    {"mu": 0.1, "sigma": 0.4},
     "indifferent": {"mu": 1.4, "sigma": 0.5},
-    "hostile":     {"mu": 2.2, "sigma": 0.4},
+    "hostile":     {"mu": 2.9, "sigma": 0.4},
 }
 
 # sentiment (beta distribution, range 0–1)

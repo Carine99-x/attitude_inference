@@ -8,12 +8,14 @@ __pycache__/
 *.py[cod]
 *.egg-info/
 .mypy_cache/
+.venv/
 
 # Data and model artifacts
 data/
 models/*.pth
 models/*.pkl
 models/confusion_matrix.png
+models/cm_phase1_*.png
 
 # VSCode
 .vscode/

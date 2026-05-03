@@ -42,73 +42,99 @@ class BehaviorDataset(Dataset):
                 torch.tensor(self.y[idx], dtype=torch.long))
 
 
-class AttitudeMLP(nn.Module):
-    def __init__(self):
-        super(AttitudeMLP, self).__init__()
-        self.net = nn.Sequential(
-            nn.Linear(3, 16),
-            nn.ReLU(),
-            nn.Linear(16, 8),
-            nn.ReLU(),
-            nn.Linear(8, 3),
-        )
+ARCHITECTURES = {
+    "shallow": [3, 8, 3],
+    "medium":  [3, 16, 8, 3],
+    "deep":    [3, 32, 16, 8, 3],
+}
 
-    def forward(self, x):
+
+class AttitudeMLP(nn.Module):
+    def __init__(self, layers: list) -> None:
+        super().__init__()
+        modules = []
+        for i in range(len(layers) - 1):
+            modules.append(nn.Linear(layers[i], layers[i + 1]))
+            if i < len(layers) - 2:
+                modules.append(nn.ReLU())
+        self.net = nn.Sequential(*modules)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
         return self.net(x)
 
 
 def run_experiment():
     os.makedirs(MODELS_DIR, exist_ok=True)
 
+    # fit scaler once on train data
     print("Loading data and fitting scaler...")
     train_set = BehaviorDataset(os.path.join(DATA_DIR, "train.csv"), is_train=True)
     scaler    = train_set.scaler
     joblib.dump(scaler, os.path.join(MODELS_DIR, "scaler.pkl"))
-    print(f"Scaler saved. mean={scaler.mean_}")
+    print(f"Scaler saved. mean={scaler.mean_}\n")
 
     val_set      = BehaviorDataset(os.path.join(DATA_DIR, "val.csv"), scaler=scaler)
-    train_loader = DataLoader(train_set, batch_size=64, shuffle=True)
-    val_loader   = DataLoader(val_set,   batch_size=64)
+    train_loader = DataLoader(train_set, batch_size=32, shuffle=True)
+    val_loader   = DataLoader(val_set,   batch_size=32)
 
-    model     = AttitudeMLP()
     criterion = nn.CrossEntropyLoss()
-    optimizer = optim.Adam(model.parameters(), lr=0.001)
 
-    print("Starting training...")
-    for epoch in range(20):
-        model.train()
-        for batch_X, batch_y in train_loader:
-            optimizer.zero_grad()
-            loss = criterion(model(batch_X), batch_y)
-            loss.backward()
-            optimizer.step()
-        print(f"Epoch {epoch+1}/20 completed.")
+    for arch_name, layers in ARCHITECTURES.items():
+        print(f"{'='*50}")
+        print(f"Training: {arch_name} — layers: {layers}")
+        print(f"{'='*50}")
 
-    torch.save(model.state_dict(), os.path.join(MODELS_DIR, "phase1_baseline.pth"))
-    print("Model saved as 'models/phase1_baseline.pth'")
+        torch.manual_seed(42)
+        model     = AttitudeMLP(layers)
+        optimizer = optim.Adam(model.parameters(), lr=0.001)
 
-    model.eval()
-    all_preds, all_true = [], []
-    with torch.no_grad():
-        for bx, by in val_loader:
-            _, preds = torch.max(model(bx), 1)
-            all_preds.extend(preds.numpy())
-            all_true.extend(by.numpy())
+        for epoch in range(1, 101):
+            model.train()
+            for batch_X, batch_y in train_loader:
+                optimizer.zero_grad()
+                loss = criterion(model(batch_X), batch_y)
+                loss.backward()
+                optimizer.step()
 
-    cm = confusion_matrix(all_true, all_preds)
-    plt.figure(figsize=(8, 6))
-    sns.heatmap(cm, annot=True, fmt='d', cmap="Blues",
-                xticklabels=['Friendly', 'Indifferent', 'Hostile'],
-                yticklabels=['Friendly', 'Indifferent', 'Hostile'])
-    plt.xlabel('Predicted')
-    plt.ylabel('Actual')
-    plt.title('Confusion Matrix - Phase 1')
-    plt.savefig(os.path.join(MODELS_DIR, "confusion_matrix.png"))
-    print("Confusion matrix saved as 'models/confusion_matrix.png'")
+            if epoch % 10 == 0:
+                model.eval()
+                val_loss = 0.0
+                with torch.no_grad():
+                    for bx, by in val_loader:
+                        val_loss += criterion(model(bx), by).item()
+                print(f"Epoch {epoch}/100 — val loss: {val_loss/len(val_loader):.4f}")
 
-    print("\nClassification Report:")
-    print(classification_report(all_true, all_preds,
-                                target_names=['Friendly', 'Indifferent', 'Hostile']))
+        # save model
+        model_path = os.path.join(MODELS_DIR, f"phase1_{arch_name}.pth")
+        torch.save(model.state_dict(), model_path)
+        print(f"Model saved: models/phase1_{arch_name}.pth")
+
+        # evaluate
+        model.eval()
+        all_preds, all_true = [], []
+        with torch.no_grad():
+            for bx, by in val_loader:
+                preds = torch.argmax(model(bx), dim=1)
+                all_preds.extend(preds.numpy())
+                all_true.extend(by.numpy())
+
+        # confusion matrix
+        cm = confusion_matrix(all_true, all_preds)
+        plt.figure(figsize=(8, 6))
+        sns.heatmap(cm, annot=True, fmt='d', cmap="Blues",
+                    xticklabels=['Friendly', 'Indifferent', 'Hostile'],
+                    yticklabels=['Friendly', 'Indifferent', 'Hostile'])
+        plt.xlabel('Predicted')
+        plt.ylabel('Actual')
+        plt.title(f'Confusion Matrix — phase1_{arch_name}')
+        plt.tight_layout()
+        plt.savefig(os.path.join(MODELS_DIR, f"cm_phase1_{arch_name}.png"))
+        plt.close()
+        print(f"Confusion matrix saved: models/cm_phase1_{arch_name}.png")
+
+        print(f"\nClassification Report — {arch_name}:")
+        print(classification_report(all_true, all_preds,
+                                    target_names=['Friendly', 'Indifferent', 'Hostile']))
 
 
 if __name__ == "__main__":

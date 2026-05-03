@@ -19,9 +19,7 @@ class AttitudeMLP(nn.Module):
     def __init__(self) -> None:
         super().__init__()
         self.net = nn.Sequential(
-            nn.Linear(3, 16),
-            nn.ReLU(),
-            nn.Linear(16, 8),
+            nn.Linear(3, 8),
             nn.ReLU(),
             nn.Linear(8, 3),
         )
@@ -43,7 +41,7 @@ class InferenceNode(Node):
         # load model
         self._model = AttitudeMLP()
         self._model.load_state_dict(
-            torch.load(os.path.join(models_dir, "phase1_baseline.pth"), map_location="cpu")
+            torch.load(os.path.join(models_dir, "phase1_shallow.pth"), map_location="cpu")
         )
         self._model.eval()
 
